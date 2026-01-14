@@ -17,7 +17,7 @@ from torchmetrics.regression import (
     MeanAbsolutePercentageError,
 )
 
-import patho_ml_lib.util.comet_logger as comet_logger
+from lib.comet import logger as comet_logger
 
 
 class GatedAttentionPooling(nn.Module):

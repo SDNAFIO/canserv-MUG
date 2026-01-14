@@ -6,7 +6,7 @@ A deep learning pipeline for predicting **HPV (Human Papillomavirus) status** fr
 
 ## Overview
 
-This project trains a gated attention-based MIL model to predict HPV-related labels from cervical cancer whole-slide images. It uses **pre-extracted tile embeddings** from pathology foundation models (e.g., Virchow2, UNI2, GigaPath) and aggregates hundreds of tile-level features into a single slide-level prediction using learned attention weights.
+This project trains a gated attention-based MIL model to predict HPV-related labels from cervical cancer whole-slide images. It uses **pre-extracted tile embeddings** from pathology foundation models and aggregates hundreds of tile-level features into a single slide-level prediction using learned attention weights.
 
 ### Key Features
 
@@ -18,166 +18,26 @@ This project trains a gated attention-based MIL model to predict HPV-related lab
 
 ---
 
-## Data
-
-### Workflow: Pre-computed Features
-
-> **Important**: This pipeline does **not** process raw WSI files directly. It operates on **pre-extracted tile-level features** stored in HDF5 format. Feature extraction must be performed separately using `patho_ml_lib` before training.
-
-```
-┌─────────────────┐      patho_ml_lib       ┌─────────────────┐      hpv_predict       ┌─────────────────┐
-│   Raw WSIs      │  ───────────────────►   │  HDF5 Features  │  ───────────────────►  │   MIL Model     │
-│   (.svs, etc.)  │   feature extraction    │  (per slide)    │      training          │   Predictions   │
-└─────────────────┘                         └─────────────────┘                        └─────────────────┘
-```
-
-### Supported Foundation Models
-
-Features can be extracted using any of the following pathology foundation models (via `patho_ml_lib`):
-
-| Model | Class | Description |
-|-------|-------|-------------|
-| [**Virchow2**](https://huggingface.co/paige-ai/Virchow2) | `Virchow2Model` | Paige's pathology foundation model |
-| [**UNI2**](https://huggingface.co/MahmoodLab/UNI2-h) | `Uni2Model` | Mass General/Harvard pathology model |
-| [**GigaPath**](https://huggingface.co/prov-gigapath/prov-gigapath) | `GigapathModel` | Microsoft's pathology foundation model |
-
-### Feature Storage Structure
-
-Features are stored as HDF5 files, **one file per slide**:
-
-```
-<feature_root>/
-├── <slide_id_1>.h5
-├── <slide_id_2>.h5
-├── ...
-└── <slide_id_N>.h5
-```
-
-The path convention used in the default config:
-
-```
-/data/features/<DatasetName>/<ModelName>/PG_mpp-<mpp>_ovr-<overlap>_p-<patch_size>_<mask_info>/
-```
-
-Example:
-
-```
-/data/features/TCGADataset/Virchow2Model/PG_mpp-0_5_ovr-0_0_p-224_m-SimpleTissueMask_mp-intersects/
-```
-
-#### HDF5 File Structure
-
-Each `.h5` file contains:
-
-| Key | Description |
-|-----|-------------|
-| `attrs['wsi_id']` | Slide identifier |
-| `attrs['feature_extractor']` | Model used for extraction |
-| `data/feats` | Feature tensor of shape `(N_tiles, D)` |
-| `data/feats_mean` | Per-slide feature mean |
-| `data/feats_std` | Per-slide feature std |
-| `patch_grid/` | Tile coordinate metadata |
-| `mask/` | (Optional) Tissue mask used during extraction |
-
-### Data Preparation
-
-This section describes how to download TCGA slides and compute features using `patho_ml_lib`.
-
-#### 1. Environment Setup
-
-Set the `DATA_DIR` environment variable to your data root directory:
+## Quick Start
 
 ```bash
+# 1. Clone and install
+git clone <repository-url>
+cd hpv_predict
+pip install -r requirements.txt
+
+# 2. Set data path (where your HDF5 features are stored)
 export DATA_DIR=/path/to/your/data
+
+# 3. Train (from project root)
+python -m hpv_predict.entrypoints.train_classifier
 ```
 
-This directory will contain both raw WSIs and computed features.
+> **Prerequisites**: Pre-computed HDF5 feature files for TCGA-CESC slides. See [Data Preparation Workflow](#data-preparation-workflow) for details.
 
-#### 2. WSI Storage Structure
+---
 
-TCGA slides must be organized by cohort under `$DATA_DIR/TCGA/`:
-
-```
-$DATA_DIR/
-└── TCGA/
-    └── TCGA-CESC/
-        ├── TCGA-C5-A1BF-01Z-00-DX1.svs
-        ├── TCGA-C5-A1BI-01Z-00-DX1.svs
-        └── ...
-```
-
-#### 3. Downloading TCGA Slides
-
-TCGA slides can be downloaded using the GDC Data Transfer Tool. First, install `gdc-client`:
-
-```bash
-# Download from: https://gdc.cancer.gov/access-data/gdc-data-transfer-tool
-# Or via conda:
-conda install -c bioconda gdc-client
-```
-
-All TCGA-CESC slide IDs are listed in `patho_ml_lib/datasets/tcga/splits/TCGA-CESC_all.csv`. Download all slides with:
-
-```python
-import os
-import pandas as pd
-from patho_ml_lib.datasets.tcga.api.download_tcga_slide import download_tcga_slide
-from patho_ml_lib.datasets.tcga.splits import __file__ as splits_path
-
-# Load all TCGA-CESC slide IDs
-splits_dir = os.path.dirname(splits_path)
-df = pd.read_csv(os.path.join(splits_dir, 'TCGA-CESC_all.csv'))
-
-# Download each slide
-save_dir = os.path.join(os.environ['DATA_DIR'], 'TCGA', 'TCGA-CESC')
-os.makedirs(save_dir, exist_ok=True)
-
-for slide_id in df['id']:
-    # Extract base name (without UUID suffix)
-    base_name = slide_id.split('.')[0]
-    save_path = os.path.join(save_dir, f'{base_name}.svs')
-    
-    if not os.path.exists(save_path):
-        print(f'Downloading {base_name}...')
-        download_tcga_slide(slide_id, save_path)
-```
-
-#### 4. Computing Features
-
-Once slides are downloaded, compute features using `patho_ml_lib`:
-
-```bash
-# Compute features for a single slide
-python -m patho_ml_lib.features.compute.compute_features \
-    wsi.id=TCGA-C5-A1BF-01Z-00-DX1
-
-# Use a different model
-python -m patho_ml_lib.features.compute.compute_features \
-    wsi.id=TCGA-C5-A1BF-01Z-00-DX1 \
-    model._target_=patho_ml_lib.features.models.uni2.Uni2Model
-
-# Change patch sampling parameters
-python -m patho_ml_lib.features.compute.compute_features \
-    wsi.id=TCGA-C5-A1BF-01Z-00-DX1 \
-    wsi.patch_sampler_cfg.patch_mpp=0.5 \
-    wsi.patch_sampler_cfg.patch_size=224
-```
-
-Default feature computation settings:
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `model` | `Virchow2Model` | Foundation model for feature extraction |
-| `patch_mpp` | 0.5 | Microns per pixel for patch sampling |
-| `patch_size` | 224 | Patch size in pixels |
-| `overlap_ratio` | 0.0 | Overlap between adjacent patches |
-| `batch_size` | 256 | Batch size for inference |
-
-Features are saved to:
-
-```
-$DATA_DIR/features/<DatasetName>/<ModelName>/<PatchGridConfig>/<slide_id>.h5
-```
+## Data
 
 ### Dataset: TCGA-CESC
 
@@ -186,8 +46,121 @@ The default configuration uses the **TCGA-CESC** (Cervical Squamous Cell Carcino
 | Property | Value |
 |----------|-------|
 | **Source** | TCGA-CESC |
-| **Train Split** | `TCGA-CESC_train` |
-| **Validation Split** | `TCGA-CESC_test` |
+| **Train Split** | [`TCGA-CESC_train.csv`](lib/tcga/splits/TCGA-CESC_train.csv) |
+| **Validation Split** | [`TCGA-CESC_test.csv`](lib/tcga/splits/TCGA-CESC_test.csv) |
+| **All Slides** | [`TCGA-CESC_all.csv`](lib/tcga/splits/TCGA-CESC_all.csv) |
+
+### Data Preparation Workflow
+
+This project trains on pre-computed tile-level features, not raw whole-slide images. The full workflow consists of three steps:
+
+```
+Step 1              Step 2                  Step 3
+Download WSIs  ───► Extract Features  ───► Train Model
+(.svs files)       (HDF5 files)           (this project)
+```
+
+#### Step 1: Download Slides
+
+Download TCGA-CESC whole-slide images from the [GDC Data Portal](https://portal.gdc.cancer.gov/). The complete list of slide IDs is provided in [`TCGA-CESC_all.csv`](lib/tcga/splits/TCGA-CESC_all.csv).
+
+#### Step 2: Extract Features
+
+Extract tile-level features from each slide using a pathology foundation model. The feature extraction pipeline:
+
+1. **Loads the WSI** using OpenSlide
+2. **Segments tissue regions** using HSV color space thresholding (SimpleTissueMask)
+3. **Generates a patch grid** covering tissue regions at the target resolution
+4. **Extracts embeddings** from each tile using a foundation model
+5. **Saves features** to HDF5 format with patch coordinates and statistics
+
+**Prerequisites:**
+- Install OpenSlide system library: `apt-get install openslide-tools` (Linux) or `brew install openslide` (macOS)
+- Authenticate with HuggingFace for model access: `huggingface-cli login`
+
+**Supported Foundation Models:**
+
+| Model | Description |
+|-------|-------------|
+| [**Virchow2**](https://huggingface.co/paige-ai/Virchow2) | Paige's pathology foundation model (2560-dim) |
+| [**UNI2**](https://huggingface.co/MahmoodLab/UNI2-h) | Mass General/Harvard pathology model (1536-dim) |
+| [**GigaPath**](https://huggingface.co/prov-gigapath/prov-gigapath) | Microsoft's pathology foundation model (1536-dim, 256×256 input) |
+
+**Extract features for a single slide:**
+
+```bash
+python -m lib.features.extraction.extract_features \
+    --wsi_path /path/to/TCGA-XX-XXXX.svs \
+    --wsi_id TCGA-XX-XXXX \
+    --output_dir $DATA_DIR/features \
+    --model virchow2
+```
+
+**Extract features for multiple slides (batch processing):**
+
+```bash
+# Process all .svs files in a directory
+for slide in /path/to/slides/*.svs; do
+    wsi_id=$(basename "$slide" .svs)
+    python -m lib.features.extraction.extract_features \
+        --wsi_path "$slide" \
+        --wsi_id "$wsi_id" \
+        --output_dir $DATA_DIR/features \
+        --model virchow2
+done
+```
+
+**Available options:**
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--wsi_path` | (required) | Path to the WSI file |
+| `--wsi_id` | (required) | Unique slide identifier |
+| `--output_dir` | (required) | Output directory for features |
+| `--model` | `virchow2` | Model to use (`virchow2`, `uni2`, `gigapath`) |
+| `--patch_size` | `224` | Patch size in pixels |
+| `--patch_mpp` | `0.5` | Target microns per pixel |
+| `--overlap_ratio` | `0.0` | Overlap between adjacent patches |
+| `--batch_size` | `256` | Batch size for inference |
+| `--num_workers` | `12` | Data loading workers |
+
+**Output HDF5 structure:**
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `attrs['wsi_id']` | Attribute | Slide identifier (string) |
+| `data/feats` | Dataset | Feature tensor of shape `(N_tiles, D)` |
+| `data.attrs['feats_mean']` | Attribute | Per-slide feature mean |
+| `data.attrs['feats_std']` | Attribute | Per-slide feature std |
+
+**File organization:**
+
+The extraction script creates the following directory structure:
+
+```
+$DATA_DIR/features/
+└── Virchow2Model/
+    └── PG_mpp-0_5_ovr-0_0_p-224_m-SimpleTissueMask_mp-intersects/
+        ├── TCGA-C5-A1BF-01Z-00-DX1.h5
+        ├── TCGA-C5-A1BI-01Z-00-DX1.h5
+        └── ...
+```
+
+To match the default training config, set your output directory to:
+```bash
+--output_dir $DATA_DIR/features
+```
+
+#### Step 3: Train
+
+Set the data directory and run training:
+
+```bash
+export DATA_DIR=/path/to/your/data
+python -m hpv_predict.entrypoints.train_classifier
+```
+
+> **Note**: Run all commands from the project root directory.
 
 ### HPV Label Modes
 
@@ -206,10 +179,10 @@ Binary classification of HPV presence versus absence.
 
 Stratification of high-risk HPV into two major phylogenetic clades: Alpha-9 (HPV16-like) versus Alpha-7 (HPV18-like).
 
-| Class | Clade | HPV Strains | Clinical Association |
-|-------|-------|-------------|---------------------|
-| 0 | A9 (Alpha-9) | 16, 31, 33, 35, 52, 58 | Most common in squamous cell carcinomas |
-| 1 | A7 (Alpha-7) | 18, 39, 45, 59, 68, 70 | More associated with adenocarcinomas |
+| Class | Clade | HPV Strains |
+|-------|-------|-------------|
+| 0 | A9 (Alpha-9) | 16, 31, 33, 35, 52, 58 |
+| 1 | A7 (Alpha-7) | 18, 39, 45, 59, 68, 70 |
 
 > **Note**: Slides with other HPV types or `negative` labels are excluded in this mode.
 
@@ -225,14 +198,14 @@ Regression task predicting the ratio of unspliced to spliced E6 transcripts.
 
 ### Configuring Label Mode
 
-Set the label mode in `configs/data/data.yaml`:
+Set the label mode in `hpv_predict/configs/data/data.yaml`:
 
 ```yaml
 feature_kwargs:
   slide_labeler:
-    _target_: patho_ml_lib.datasets.tcga.metadata.hpv_consensus_labeler.HPVConsensusLabeler
+    _target_: lib.tcga.HPVConsensusLabeler
     mode:
-      _target_: patho_ml_lib.datasets.tcga.metadata.hpv_consensus_labeler.HPVLabelMode
+      _target_: lib.tcga.HPVLabelMode
       _args_: [HPVPosNeg]  # Options: HPVPosNeg, A9vsA7, E6Ratio
 ```
 
@@ -271,10 +244,10 @@ pip install -r requirements.txt
 
 ### Dependencies
 
-- PyTorch Lightning
-- Hydra
-- patho_ml_lib (internal pathology ML library)
-- Comet.ml (for experiment tracking)
+- PyTorch & PyTorch Lightning
+- Hydra (configuration management)
+- h5py (HDF5 file reading)
+- Comet.ml (experiment tracking, optional)
 
 ---
 
@@ -299,7 +272,7 @@ configs/
 
 ### Key Configuration Options
 
-#### Model (`configs/model/model.yaml`)
+#### Model (`hpv_predict/configs/model/model.yaml`)
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -312,7 +285,7 @@ configs/
 | `label_smoothing` | 0.05 | Label smoothing for cross-entropy |
 | `attn_entropy_weight` | 0.1 | Attention entropy regularization |
 
-#### Data (`configs/data/data.yaml`)
+#### Data (`hpv_predict/configs/data/data.yaml`)
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -320,7 +293,7 @@ configs/
 | `bag_whole_slide` | True | Use all tiles for validation |
 | `pca_project_kwargs.n_components` | 64 | PCA output dimensions |
 
-#### Trainer (`configs/trainer/trainer.yaml`)
+#### Trainer (`hpv_predict/configs/trainer/trainer.yaml`)
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -463,7 +436,7 @@ You can get your API key from [Comet.ml Settings](https://www.comet.ml/account-s
 
 #### Option 2: Configuration File
 
-Edit `configs/logger/logger.yaml` directly:
+Edit `hpv_predict/configs/logger/logger.yaml` directly:
 
 ```yaml
 comet:
@@ -506,22 +479,51 @@ Checkpoints are saved locally by PyTorch Lightning (independent of Comet.ml):
 
 ```
 hpv_predict/
-├── configs/                  # Hydra configuration files
-│   ├── default.yaml
+├── README.md
+├── requirements.txt
+├── hpv_predict/              # Main package
+│   ├── configs/              # Hydra configuration files
+│   │   ├── default.yaml
+│   │   ├── data/
+│   │   ├── model/
+│   │   ├── trainer/
+│   │   └── logger/
 │   ├── data/
-│   ├── model/
-│   ├── trainer/
-│   └── logger/
-├── data/
-│   ├── __init__.py
-│   └── datamodule.py         # PyTorch Lightning DataModule
-├── entrypoints/
-│   ├── __init__.py
-│   └── train_classifier.py   # Main training script
-├── models/
-│   ├── __init__.py
-│   └── hpv_classifier.py     # MIL model definition
-└── utils/
-    ├── __init__.py
-    └── check_annotations.py
+│   │   └── datamodule.py     # PyTorch Lightning DataModule
+│   ├── entrypoints/
+│   │   └── train_classifier.py   # Main training script
+│   ├── models/
+│   │   └── hpv_classifier.py     # MIL model definition
+│   └── utils/
+│       └── check_annotations.py
+└── lib/                      # Self-contained library modules
+    ├── comet/                # Comet.ml logging wrapper
+    │   └── logger.py
+    ├── data/                 # WSI handling and patch sampling
+    │   ├── wsi.py            # WSI wrapper class
+    │   ├── masking/          # Tissue segmentation
+    │   │   └── simple_tissue_mask.py
+    │   └── patch_sampler/    # Patch grid generation
+    │       └── patch_grid.py
+    ├── features/             # Feature extraction, loading, transforms
+    │   ├── dataset.py        # HDF5 feature dataset
+    │   ├── transforms.py     # Normalize, PCA transforms
+    │   ├── extraction/       # Feature extraction from WSIs
+    │   │   └── extract_features.py
+    │   └── models/           # Foundation model wrappers
+    │       ├── virchow2.py
+    │       ├── uni2.py
+    │       └── gigapath.py
+    ├── tcga/                 # TCGA-CESC specific code
+    │   ├── hpv_labeler.py    # HPV consensus labeler
+    │   ├── data/
+    │   │   └── hpv_consensus.csv
+    │   └── splits/           # Train/test split CSVs
+    │       ├── TCGA-CESC_train.csv
+    │       ├── TCGA-CESC_test.csv
+    │       └── TCGA-CESC_all.csv
+    └── util/                 # Utility modules
+        ├── console_logger.py
+        ├── image_util.py
+        └── wsi_util.py
 ```

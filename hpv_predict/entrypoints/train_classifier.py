@@ -1,11 +1,11 @@
 import pytorch_lightning as pl
 import hydra
-import patho_ml_lib.util.comet_logger as comet_logger
 
 from omegaconf import DictConfig
 from hydra.core.hydra_config import HydraConfig
 from hydra.utils import instantiate
 
+from lib.comet import logger as comet_logger
 from hpv_predict.data import HPVDataModule
 from hpv_predict.models import HPVClassifier
 

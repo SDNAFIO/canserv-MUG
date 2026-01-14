@@ -4,7 +4,8 @@ import pytorch_lightning as pl
 import torch
 from torch.utils.data import DataLoader
 from omegaconf import DictConfig, OmegaConf
-from patho_ml_lib.features.transforms import FeatureTransformPipeline, Normalize, PCAProjection
+
+from lib.features import FeatureTransformPipeline, Normalize, PCAProjection
 
 
 class HPVDataModule(pl.LightningDataModule):

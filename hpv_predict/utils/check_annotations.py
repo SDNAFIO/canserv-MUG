@@ -1,42 +1,35 @@
 from __future__ import annotations
 
 import argparse
-from importlib import resources
+import os
 from pathlib import Path
 import random
-from typing import Callable
 
 import pandas as pd
 
-import patho_ml_lib.datasets.tcga.splits as tcga_splits_pkg
+from lib.tcga import splits as tcga_splits_pkg
 
 LABEL_COLUMN = "Final type (hierarchical)"
 TRAIN_FRACTION = 0.8
 RANDOM_SEED = 2025
 TRAIN_SPLIT_FILENAME = "TCGA-CESC_train.csv"
 TEST_SPLIT_FILENAME = "TCGA-CESC_test.csv"
-SPLITS_DIR = Path(tcga_splits_pkg.__file__).resolve().parent
+SPLITS_DIR = Path(tcga_splits_pkg.SPLITS_DIR)
 NEGATIVE_LABEL = "negative"
 ID_COLUMN = "id"
 
-
-def _load_csv(package: str, filename: str, reader: Callable[..., pd.DataFrame] = pd.read_csv) -> pd.DataFrame:
-    package_root = resources.files(package)
-    resource = package_root / filename
-
-    if not resource.is_file():
-        raise FileNotFoundError(f"Resource {filename} not found in {package}")
-
-    with resources.as_file(resource) as resource_path:
-        return reader(resource_path)
+# Data directory paths
+_LIB_DIR = Path(__file__).resolve().parent.parent.parent / "lib" / "tcga"
+_SPLITS_DIR = _LIB_DIR / "splits"
+_DATA_DIR = _LIB_DIR / "data"
 
 
 def load_tcga_split(filename: str = "TCGA-CESC_all.csv") -> pd.DataFrame:
-    return _load_csv("patho_ml_lib.datasets.tcga.splits", filename)
+    return pd.read_csv(_SPLITS_DIR / filename)
 
 
 def load_hpv_consensus() -> pd.DataFrame:
-    return _load_csv("patho_ml_lib.datasets.tcga.metadata", "hpv_consensus.csv")
+    return pd.read_csv(_DATA_DIR / "hpv_consensus.csv")
 
 
 def add_case_id(df: pd.DataFrame, id_column: str = ID_COLUMN) -> pd.DataFrame:
