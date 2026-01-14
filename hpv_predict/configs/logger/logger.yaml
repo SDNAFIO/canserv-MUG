@@ -1,0 +1,6 @@
+logger:
+  project: "hpv_predict"
+  workspace: "default"
+  tags: ["hpv", "classification"]
+  log_config: true
+

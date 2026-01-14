@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "train_classifier",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "hpv_predict.entrypoints.train_classifier",
+            "cwd": "${workspaceFolder}",
+            "justmycode": true
+        }
+    ]
+}

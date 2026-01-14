@@ -1,0 +1,23 @@
+defaults:
+  - data: data
+  - model: model
+  - trainer: trainer
+  - logger: logger
+  - _self_
+  - override hydra/job_logging: none
+  - override hydra/hydra_logging: none
+
+seed: 42
+run_name: "hpv_predict_${now:%Y%m%d_%H%M%S}"
+work_dir: ${hydra:runtime.output_dir}
+
+hydra:
+  run:
+    dir: .
+  sweep:
+    dir: .
+    subdir: .
+  job:
+    chdir: false
+  output_subdir: null
+

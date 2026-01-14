@@ -1,0 +1,45 @@
+# See top-level data.yaml for full description; this is a config group alias
+dataset:
+  base: &base_dataset
+    _target_: patho_ml_lib.data.feature_dataset.feature_dataset_factory_from_path
+    source_class: patho_ml_lib.datasets.tcga.tcga_dataset.TCGADataset
+    feature_path: /data/features/TCGADataset/Virchow2Model/PG_mpp-0_5_ovr-0_0_p-224_m-SimpleTissueMask_mp-intersects
+    in_memory: True
+    mean_centering: True
+    variance_scaling: True
+    pca_project: True
+    pca_project_kwargs:
+      n_components: 64
+      pca_sample_rate: 8
+    feature_kwargs:
+      slide_labeler:
+        _target_: patho_ml_lib.datasets.tcga.metadata.hpv_consensus_labeler.HPVConsensusLabeler
+        mode:
+          _target_: patho_ml_lib.datasets.tcga.metadata.hpv_consensus_labeler.HPVLabelMode
+          _args_: [A9vsA7]
+  train:
+    <<: *base_dataset
+    splits: ['TCGA-CESC_train']
+    mil_sampler_args:
+      n_features: 512
+      replacement: False
+  val:
+    <<: *base_dataset
+    splits: ['TCGA-CESC_test']
+    bag_whole_slide: True
+
+dataloader:
+  train:
+    batch_size: 32
+    num_workers: 12
+    pin_memory: True
+    persistent_workers: True
+    shuffle: True
+    drop_last: True
+  val:
+    batch_size: 1
+    num_workers: 12
+    pin_memory: True
+    persistent_workers: True
+    shuffle: False
+    drop_last: False

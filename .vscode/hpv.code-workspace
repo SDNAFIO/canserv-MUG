@@ -1,0 +1,42 @@
+{
+  "folders": [
+    {
+      "path": ".."
+    },
+    {
+      "path": "/data",
+      "name": "Data"
+    },
+    {
+      "path": "/code/PathoML-libDEV",
+      "name": "PathoML-lib"
+    }
+  ],
+  "settings": {
+    "explorer.autoReveal": true,
+    "python.testing.pytestEnabled": true,
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestArgs": [
+      "tests",
+      "--color=yes",
+      "-q",
+      "--no-header",
+      "--no-summary",
+      "-v"
+    ],
+    "terminal.integrated.drawBoldTextInBrightColors": true,
+    "terminal.integrated.minimumContrastRatio": 4.5,
+    "debug.console.collapseIdenticalLines": false,
+    "python.experiments.optInto": ["pythonTestAdapter"],
+    "terminal.integrated.defaultProfile.linux": "zsh",
+    "terminal.integrated.defaultProfile.osx": "zsh",
+    "files.exclude": {
+      "**/__pycache__": true,
+      "**/.pytest_cache": true
+    },
+    "python.envFile": "${workspaceFolder}/.env",
+    "python.testing.cwd": "${workspaceFolder}/PathoML-lib",
+    "python.languageServer": "Pylance",
+    "python.analysis.indexing": true
+  }
+}

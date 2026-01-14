@@ -1,0 +1,22 @@
+# Model hyperparameters for HPV prediction model
+in_features: 64
+embed_dim: 512
+attn_dim: 128
+num_heads: 4
+num_classes: 2
+dropout: 0.3  # increase dropout to reduce overfitting
+label_smoothing: 0.05  # small smoothing to prevent overconfident logits
+attn_entropy_weight: 0.1  # encourage distributed attention over instances
+
+optimizer:
+  name: adamw
+  lr: 1.0e-4
+  weight_decay: 0.05
+  adam_betas: [0.9, 0.999]
+
+lr_scheduler:
+  _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+  mode: min
+  patience: 5
+  factor: 0.5
+
