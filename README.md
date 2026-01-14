@@ -57,7 +57,7 @@ This project trains on pre-computed tile-level features, not raw whole-slide ima
 ```
 Step 1              Step 2                  Step 3
 Download WSIs  ───► Extract Features  ───► Train Model
-(.svs files)       (HDF5 files)           (this project)
+(.svs files)       (HDF5 files)
 ```
 
 #### Step 1: Download Slides
