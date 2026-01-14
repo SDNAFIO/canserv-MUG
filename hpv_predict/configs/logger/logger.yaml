@@ -1,6 +1,10 @@
-logger:
-  project: "hpv_predict"
-  workspace: "default"
-  tags: ["hpv", "classification"]
-  log_config: true
+# Comet.ml experiment tracking configuration
+# Set your API key to enable logging: https://www.comet.ml/docs/quick-start/
+comet:
+  workspace: ${oc.env:COMET_WORKSPACE,YOUR_WORKSPACE}
+  project_name: ${oc.env:COMET_PROJECT_NAME,hpv_predict}
+  api_key: ${oc.env:COMET_API_KEY,}
+  # Set to true to disable Comet logging entirely
+  disabled: false
+  tags: ["hpv", "mil"]
 

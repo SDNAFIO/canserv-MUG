@@ -20,13 +20,20 @@ def main(cfg: DictConfig):
     )
 
     if trainer.global_rank == 0:
-        comet_args = {
-            'workspace': 'robharb',
-            'project_name': 'hpv_predict',
-            'api_key': 'nb8eG5Ru2ZHIELzbmanxmDsqP'
-        }
-        comet_logger.init_logger(comet_args=comet_args, is_debugging=False, change_cwd=False)
-        comet_logger.log_hyperparams(cfg)
+        comet_cfg = cfg.get("comet", {})
+        comet_disabled = comet_cfg.get("disabled", False)
+        api_key = comet_cfg.get("api_key", "")
+        
+        if not comet_disabled and api_key:
+            comet_args = {
+                'workspace': comet_cfg.get("workspace", ""),
+                'project_name': comet_cfg.get("project_name", "hpv_predict"),
+                'api_key': api_key,
+            }
+            comet_logger.init_logger(comet_args=comet_args, is_debugging=False, change_cwd=False)
+            comet_logger.log_hyperparams(cfg)
+            if comet_cfg.get("tags"):
+                comet_logger.experiment.add_tags(comet_cfg.get("tags"))
 
     # Propagate world size and rank to the datamodule for dataset sharding
     # Prefer true distributed world size if available
